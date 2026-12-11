@@ -1078,16 +1078,17 @@ function packingHeaderKind(v){
 function findPackingHeader(rows){
   let best=null;
   const max=Math.min(rows.length,300);
-  for(let ri=0;ri<max;ri++){
-    const row=rows[ri]||[];
-    // Excel suele tener títulos de dos niveles; combina fila actual y siguiente.
-    const next=rows[ri+1]||[];
-    const variants=[row.map(v=>String(v??'')),row.map((v,j)=>[v,next[j]].filter(x=>String(x??'').trim()).join(' '))];
-    for(const cells of variants){
+  // Pasada 0: fila simple (evita que una fila combinada anterior gane y deje el encabezado como dato).
+  // Pasada 1: fila actual + siguiente (encabezados de dos niveles).
+  for(const pass of [0,1]){
+    for(let ri=0;ri<max;ri++){
+      const row=rows[ri]||[];
+      const next=rows[ri+1]||[];
+      const cells=pass===0?row.map(v=>String(v??'')):row.map((v,j)=>[v,next[j]].filter(x=>String(x??'').trim()).join(' '));
       const kinds=cells.map(packingHeaderKind);
       const ci=kinds.findIndex(x=>x.code),di=kinds.findIndex(x=>x.desc),qi=kinds.findIndex(x=>x.qty);
       const score=(ci>=0?1:0)+(di>=0?1:0)+(qi>=0?1:0);
-      if(score===3)return {row:ri,code:ci,desc:di,qty:qi,labels:cells};
+      if(score===3)return {row:ri+(pass===1&&!row.some(v=>String(v??'').trim()&&packingHeaderKind(v).code)?1:0),code:ci,desc:di,qty:qi,labels:cells};
       if(!best||score>best.score)best={score,row:ri,labels:cells};
     }
   }
@@ -1101,7 +1102,10 @@ function extractPackingRows(rows){
     const rawCode=String(r[head.code]??'').trim();
     const code=rawCode.replace(/\s+/g,'').toUpperCase();
     const description=String(r[head.desc]??'').trim();
-    const qty=parsePackingNumber(r[head.qty]);
+    const rawQty=r[head.qty];
+    if(typeof rawQty==='string'&&/[a-z]/i.test(rawQty))continue;            // "15.QTY (UNIT)" no es cantidad
+    if(packingHeaderKind(rawCode).code||/^\d+\s*[.)]\s*[a-z]/i.test(rawCode))continue; // "14.Materiel Code" no es código
+    const qty=parsePackingNumber(rawQty);
     if(!code||!Number.isFinite(qty)||qty<0)continue;
     if(/^(materialcode|materielcode|sap|item|material|total|subtotal)$/i.test(code))continue;
     const old=grouped.get(code);
