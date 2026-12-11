@@ -552,7 +552,7 @@ td{padding:8px}td.n{font-variant-numeric:tabular-nums}tbody tr:nth-child(even) t
 </div>
 <div id="containerKpiBoard" class="container-kpi-board" style="margin:12px 0"></div>
 
-<div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:8px 0">Reporte por fecha · Operation Inbound</h3><div class="row" style="flex:0 1 430px"><input id="reportDate" type="date" aria-label="Fecha del reporte"><button type="button" class="ok" id="makeDailyReport">Generar reporte</button></div></div><textarea id="dailyReport" rows="8" readonly placeholder="El reporte diario aparecerá aquí." style="width:100%;font-family:monospace"></textarea><div class="row" style="justify-content:flex-end"><button type="button" class="g" id="copyDailyReport">Copiar reporte</button><button type="button" class="er" id="purgeOld">Depurar contenedores antiguos</button></div><small style="color:var(--mu)">La depuración elimina packing y conteos con más de 90 días. Revisa el respaldo antes de confirmar.</small><div class="tw"><table><thead><tr><th>Equipo</th><th>Contenedor</th><th>Interno</th><th>P.O.</th><th>Fecha</th><th class="n">Ítems</th><th class="n">Pz pedidas</th><th class="n">Pz recibidas</th><th class="n">Dif.</th><th>Avance</th><th>Estado</th><th></th></tr></thead><tbody id="ct2"></tbody></table></div></section>
+<div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:8px 0">Reporte por fecha · Operation Inbound</h3><div class="row" style="flex:0 1 560px;flex-wrap:wrap"><input id="reportDate" type="date" aria-label="Fecha del reporte"><label style="min-width:135px">Team leaders<input id="reportLeaders" type="number" min="0" step="1" value="0" aria-label="Cantidad de team leaders"></label><button type="button" class="ok" id="makeDailyReport">Generar reporte</button></div></div><textarea id="dailyReport" rows="8" readonly placeholder="El reporte diario aparecerá aquí." style="width:100%;font-family:monospace"></textarea><div class="row" style="justify-content:flex-end"><button type="button" class="g" id="copyDailyReport">Copiar reporte</button><button type="button" class="er" id="purgeOld">Depurar contenedores antiguos</button></div><small style="color:var(--mu)">La depuración elimina packing y conteos con más de 90 días. Revisa el respaldo antes de confirmar.</small><div class="tw"><table><thead><tr><th>Equipo</th><th>Contenedor</th><th>Interno</th><th>P.O.</th><th>Fecha</th><th class="n">Ítems</th><th class="n">Pz pedidas</th><th class="n">Pz recibidas</th><th class="n">Dif.</th><th>Avance</th><th>Estado</th><th></th></tr></thead><tbody id="ct2"></tbody></table></div></section>
 <section data-t="dif" class="gv"><div class="card"><h2>Resumen por tipo de discrepancia</h2><div class="tw"><table><thead><tr><th>Estatus</th><th class="n">Ítems</th><th class="n">Pz pedidas</th><th class="n">Pz recibidas</th><th class="n">Dif.</th></tr></thead><tbody id="dfs"></tbody></table></div></div>
 <div class="card"><h2>Detalle de auditoría · ítems con discrepancia</h2><div class="tw"><table><thead><tr><th>Contenedor / P.O.</th><th>SAP / Descripción</th><th class="n">Pedida</th><th class="n">Recibida</th><th class="n">Dif.</th><th>Estatus</th><th>Verificado por</th><th>Observaciones</th><th></th></tr></thead><tbody id="dfl"></tbody></table></div></div></section>
 <section data-t="rec" class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Conciliación · ciego vs packing <span id="pb2" class="tag"></span></h2><button class="ok" id="rx">Conciliar exactos</button></div><div class="tw"><table><thead><tr><th>Contenedor / SAP</th><th>Verificadores</th><th class="n">Ciego</th><th class="n">Esperado</th><th class="n">Dif.</th><th></th></tr></thead><tbody id="rt"></tbody></table></div></section>
@@ -886,27 +886,37 @@ $('contKpiSelect').onchange=()=>drawS();
 $('contGeneral').onclick=()=>{$('contKpiSelect').value='';drawS()};
 $('makeDailyReport').onclick=()=>{
  const selected=$('reportDate').value||localDateKey(new Date());
- const daily= cg().filter(g=>containerDate(g.c)===selected);
- const selectedContainers=new Set(daily.map(g=>g.c));
- const dailyCounts=D.counts.filter(b=>selectedContainers.has(b.container)&&localDateKey(new Date(+b.t))===selected);
- const pieces=daily.reduce((n,g)=>n+g.r,0),ordered=daily.reduce((n,g)=>n+g.e,0);
- const skus=daily.reduce((n,g)=>n+g.n,0),differences=daily.reduce((n,g)=>n+g.dif,0);
+ const daily=cg().filter(g=>containerDate(g.c)===selected);
+ const selectedContainers=new Set(daily.map(g=>fullCont(g.c)));
+ const dailyCounts=D.counts.filter(b=>selectedContainers.has(fullCont(b.container))&&localDateKey(new Date(+b.t))===selected);
+ const dailyItems=D.items.filter(i=>selectedContainers.has(fullCont(i.container)));
  const associates=new Set(dailyCounts.map(b=>b.verifier||b.checkedBy).filter(Boolean));
- const finished=daily.filter(g=>D.finished.some(f=>f.container===g.c)).length;
- const lines=daily.map(g=>`- ${g.c} | P.O. ${g.po||'S/N'} | Equipo ${g.team} | Pedidas: ${g.e.toLocaleString('es-MX')} | Recibidas: ${g.r.toLocaleString('es-MX')} | Diferencia: ${g.r-g.e} | SKUs: ${g.n} | ${D.finished.some(f=>f.container===g.c)?'COMPLETO':g.pend?'EN PROCESO':g.dif?'CON DIFERENCIAS':'COMPLETO'}`);
+ const leaders=Math.max(0,Math.floor(Number($('reportLeaders')?.value)||0));
+ const finishedContainers=new Set(D.finished.filter(f=>selectedContainers.has(fullCont(f.container))).map(f=>fullCont(f.container)));
+ // El m³ está guardado en cada partida del packing; se toma una sola vez por contenedor.
+ const receivedVolume=daily.reduce((sum,g)=>{
+  const item=D.items.find(i=>fullCont(i.container)===fullCont(g.c));
+  return sum+(Number(item?.m3)||0);
+ },0);
+ const shelvedVolume=daily.reduce((sum,g)=>{
+  if(!finishedContainers.has(fullCont(g.c)))return sum;
+  const item=D.items.find(i=>fullCont(i.container)===fullCont(g.c));
+  return sum+(Number(item?.m3)||0);
+ },0);
+ const pendingVolume=Math.max(0,receivedVolume-shelvedVolume);
+ const totalSaps=new Set(dailyItems.map(i=>String(i.sap||'').trim().toUpperCase()).filter(Boolean)).size;
+ const totalPieces=daily.reduce((sum,g)=>sum+(Number(g.r)||0),0);
+ const volume=n=>(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
+ const number=n=>(Number(n)||0).toLocaleString('en-US');
  $('dailyReport').value=[
-  `OPERATION INBOUND — REPORTE DEL ${selected}`,
-  `Contenedores del día: ${daily.length}`,
-  `Total SKUs: ${skus.toLocaleString('es-MX')}`,
-  `Piezas solicitadas: ${ordered.toLocaleString('es-MX')}`,
-  `Piezas recibidas: ${pieces.toLocaleString('es-MX')}`,
-  `Diferencia neta: ${(pieces-ordered).toLocaleString('es-MX')}`,
-  `Líneas observadas: ${differences}`,
-  `Verificadores con actividad: ${associates.size}`,
-  `Contenedores finalizados: ${finished}`,
-  '',
-  'DETALLE DE CONTENEDORES',
-  ...(lines.length?lines:['Sin contenedores registrados para esta fecha.'])
+  'Operation Inbound',
+  `• Attendance: ${associates.size} associates ${leaders} team leader`,
+  `• Received volume: ${volume(receivedVolume)} m³`,
+  `• Containers/trucks: ${daily.length}`,
+  `• Shelved volume: ${volume(shelvedVolume)} m³`,
+  `• Pending volume: ${volume(pendingVolume)} m³`,
+  `• Total of SAPS: ${number(totalSaps)}`,
+  `• Total of pieces: ${number(totalPieces)}`
  ].join('\n');
 };
 $('copyDailyReport').onclick=async()=>{if(!$('dailyReport').value)return toast('Primero genera el reporte','wa');try{await navigator.clipboard.writeText($('dailyReport').value);toast('Reporte copiado')}catch(_){$('dailyReport').select();toast('Selecciona y copia el texto','wa')}};
