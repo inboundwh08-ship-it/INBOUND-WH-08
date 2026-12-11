@@ -428,6 +428,23 @@ body.pc nav button.on,body.dark.pc nav button.on{background:var(--cd);color:var(
 .kp div{border-top-width:4px}
 .kp small{text-transform:uppercase;font-size:11px;font-weight:700;color:var(--mu)}
 .kp b{font-size:26px;font-weight:800}
+
+/* Presentación formal y dinámica */
+body{font-family:'IBM Plex Sans',system-ui,-apple-system,"Segoe UI",sans-serif}
+.card{border-top-width:3px;border-radius:12px;box-shadow:0 1px 2px #0f172a0f,0 8px 24px -12px #0f172a26;transition:box-shadow .25s;animation:rise .35s ease both}
+.card:hover{box-shadow:0 2px 4px #0f172a14,0 14px 32px -14px #0f172a40}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card h2{font-weight:600;letter-spacing:.8px;padding-bottom:8px;border-bottom:1px solid var(--ln);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+button{font-weight:600;transition:filter .15s,transform .1s,box-shadow .15s}button:hover:not(:disabled){filter:brightness(1.08);box-shadow:0 4px 12px -6px #0f172a66}button:active:not(:disabled){transform:translateY(1px)}button:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{transition:border-color .15s,box-shadow .15s}input:focus,select:focus,textarea:focus{outline:0;border-color:var(--bl);box-shadow:0 0 0 3px #2563eb2e}
+.tw{max-height:70vh;overflow:auto;border:1px solid var(--ln);border-radius:10px}
+th{position:sticky;top:0;background:#f1f5f9;z-index:1;font-weight:600;letter-spacing:.5px;padding:9px 8px}body.dark th{background:#1e293b}
+td{padding:8px}td.n{font-variant-numeric:tabular-nums}tbody tr:nth-child(even) td{background:#0f172a05}tbody tr:hover td{background:#2563eb12}
+.drop{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:22px 14px;border:2px dashed var(--ln);border-radius:12px;cursor:pointer;color:var(--mu);font-size:12px;margin:0;transition:all .2s}
+.drop b{color:var(--tx);font-size:13px;font-weight:600;word-break:break-all}.drop:hover,.drop.on{border-color:var(--bl);background:#2563eb0a}.drop.ready{border-style:solid;border-color:var(--ok);background:#05966910}.drop-ic{font-size:22px;line-height:1}
+.prev{margin-top:10px;font-size:12px}.prev .kv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}.prev .kv div{border:1px solid var(--ln);border-radius:8px;padding:6px 8px;color:var(--mu);font-size:11px}.prev .kv b{display:block;font-size:16px;color:var(--tx);font-variant-numeric:tabular-nums}
+.stat{display:block;margin-top:8px;padding:9px 10px;border-radius:8px;border:1px solid var(--ln);color:var(--mu)}.stat.er{color:var(--er);border-color:currentColor}.stat.ok{color:var(--ok);border-color:currentColor}
+.bar i{transition:width .3s}
 </style>
 </head>
 <body>
@@ -542,7 +559,7 @@ body.pc nav button.on,body.dark.pc nav button.on{background:var(--cd);color:var(
 <section data-t="log" class="card"><h2>Bitácora · historial general <span id="lcnt" class="tag"></span></h2><div class="row" style="flex-wrap:wrap"><input id="ls" placeholder="Buscar SAP, descripción, observación…"><select id="lc"></select><select id="lst"><option value="ALL">Todos los estatus</option><option>COMPLETO</option><option>FALTANTE</option><option>SOBRANTE</option><option>NO EN P.O.</option><option>PENDIENTE</option></select><button class="g" id="ex">CSV</button></div><div class="tw"><table><thead><tr><th>Contenedor / P.O.</th><th>SAP / Descripción</th><th class="n">Pedida</th><th class="n">Recibida</th><th class="n">Dif.</th><th>Estatus</th><th>Observaciones</th><th></th></tr></thead><tbody id="lt"></tbody></table></div></section>
 <section data-t="pk" class="grid2">
 <div class="card"><h2>Cargar packing list</h2><form id="pf"><div class="row"><div><label>Contenedor</label><input id="pc" required style="text-transform:uppercase"></div><div><label>P.O.</label><input id="pp"></div></div><div class="row"><div><label>Fecha</label><input id="pd" type="date"></div><div><label>Equipo</label><select id="pe"><option>EQUIPO 1</option><option>EQUIPO 2</option><option>EQUIPO 3</option></select></div><div><label>N.º interno</label><input id="pi"></div><div><label>m³</label><input id="pm" type="number" step="any"></div></div><label>Asignar a verificador</label><select id="pu" required><option value="">— Selecciona un verificador —</option></select><label>Archivo .xlsx / .csv</label><input id="pfile" type="file" accept=".xlsx,.xls,.csv"><label>Filas: SAP [Tab] Descripción [Tab] Cantidad</label><textarea id="pt" rows="5" class="mono" placeholder="Opcional: Material Code [Tab] Description [Tab] Qty"></textarea><small id="packingImportStatus" hidden style="display:block;margin-top:8px;padding:10px;border:1px solid var(--bd);border-radius:9px;color:var(--mu);white-space:normal"></small><button class="ok" style="margin-top:8px;width:100%">Importar y asignar al verificador</button></form>
-</div><div class="card"><h2>Importar bitácora (hoja HISTORIAL GENERAL)</h2><input id="bfile" type="file" accept=".xlsx"><small style="color:var(--mu)">Carga el historial completo: contenedor, P.O., fecha, SAP, pedida, física y observaciones.</small><h2 style="margin-top:16px">Registrar partida</h2><form id="nf"><div class="row"><input id="nc" placeholder="Contenedor" required><input id="ns" placeholder="SAP" required></div><div class="row" style="margin-top:6px"><input id="nd" placeholder="Descripción" required><input id="ne" type="number" min="0" placeholder="Pedida" style="max-width:100px"></div><button style="margin-top:8px;width:100%">Guardar partida</button></form></div>
+</div><div class="card"><h2>Importar historial de contenedores</h2><label class="drop" id="bdrop"><input id="bfile" type="file" accept=".xlsx,.xls,.csv" hidden><span class="drop-ic">⬆</span><b id="bname">Arrastra el archivo aquí o haz clic para seleccionarlo</b><small>Excel o CSV · usa la hoja HISTORIAL GENERAL o la primera hoja</small></label><div id="bprev" class="prev" hidden></div><div class="bar" id="bbar" hidden><i style="width:0"></i></div><small id="bstat" class="stat" hidden></small><div class="row" style="margin-top:8px"><button type="button" class="ok" id="bload" disabled>Cargar historial</button><button type="button" class="g" id="bclr">Limpiar</button></div><h2 style="margin-top:16px">Registrar partida</h2><form id="nf"><div class="row"><input id="nc" placeholder="Contenedor" required><input id="ns" placeholder="SAP" required></div><div class="row" style="margin-top:6px"><input id="nd" placeholder="Descripción" required><input id="ne" type="number" min="0" placeholder="Pedida" style="max-width:100px"></div><button style="margin-top:8px;width:100%">Guardar partida</button></form></div>
 </section>
 <section data-t="adm" class="grid2" style="grid-template-columns:1fr">
  <div class="card function-card"><h2>FUNCIONES DE LOS VERIFICADORES</h2>
@@ -1288,6 +1305,73 @@ $('pf').onsubmit=async ev=>{
   report('NO SE COMPLETÓ EL PACKING: '+(err.code||'')+' '+(err.message||err)+'. Si dice permission-denied, hay que corregir las reglas de Firestore; si dice unavailable, revisar red/servidor.',true);
  }
 };
+
+// Importación del historial de contenedores antiguos.
+(()=>{
+ const N=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const COLS={received:['FISICA','RECIBIDA','CANTIDADFISICA','CONTEO','REAL'],container:['CONTENEDOR','CONT','CONTAINER'],po:['PO','OC','ORDENDECOMPRA'],fecha:['FECHA','DATE'],sap:['SAP','CODIGO','CODIGOSAP','MATERIAL','MATERIALCODE'],description:['DESCRIPCION','DESCRIPTION','DESC'],expected:['PEDIDA','CANTIDADPEDIDA','ESPERADA','QTY','CANTIDAD'],obs:['OBSERVACIONES','OBSERVACION','OBS','COMENTARIOS'],team:['EQUIPO','TEAM']};
+ const mapCols=row=>{const h=row.map(N),m={},used=new Set();
+  for(const exact of [1,0])for(const [k,keys] of Object.entries(COLS)){if(m[k]!=null)continue;const i=h.findIndex((x,j)=>x&&!used.has(j)&&keys.some(t=>exact?x===t:x.includes(t)));if(i>=0){m[k]=i;used.add(i)}}
+  return m};
+ const num=v=>{const n=typeof v==='number'?v:Number(String(v).replace(/[^0-9.\-]/g,''));return Number.isFinite(n)?n:0};
+ const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+ const toDate=v=>{if(v instanceof Date&&!isNaN(v))return ymd(v);const s=String(v||'').trim(),m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+  if(m)return `${m[3].length===2?'20'+m[3]:m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;return /^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(0,10):ymd(new Date())};
+ const st=(t,k)=>{const e=$('bstat');e.hidden=false;e.textContent=t;e.className='stat'+(k?' '+k:'')};
+ const prog=p=>{const b=$('bbar');b.hidden=p==null;if(p!=null)b.firstChild.style.width=Math.min(100,p*100)+'%'};
+ let parsed=null;
+ async function parse(file){
+  if(!window.XLSX)throw new Error('No se cargó el lector de Excel. Revisa Internet y recarga la página.');
+  const wb=/\.csv$/i.test(file.name)?XLSX.read(await file.text(),{type:'string',cellDates:true}):XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
+  const sheet=wb.SheetNames.find(n=>N(n).includes('HISTORIAL'))||wb.SheetNames[0];
+  const rows=XLSX.utils.sheet_to_json(wb.Sheets[sheet],{header:1,defval:'',raw:true});
+  let best=null;rows.slice(0,25).forEach((r,ri)=>{const m=mapCols(r),sc=Object.keys(m).length;if(m.container!=null&&m.sap!=null&&(!best||sc>best.sc))best={sc,ri,m}});
+  if(!best)throw new Error(`No encontré las columnas Contenedor y SAP en la hoja "${sheet}".`);
+  const out=new Map();let lastC='',lastPo='',lastF='';
+  for(const r of rows.slice(best.ri+1)){
+   const raw=k=>best.m[k]!=null?r[best.m[k]]:'',g=k=>String(raw(k)??'').trim();
+   if(g('container')){lastC=fullCont(g('container').replace(/\s/g,'')).toUpperCase();lastPo=g('po');lastF=raw('fecha')}
+   const sap=g('sap').replace(/\s/g,'').toUpperCase();if(!lastC||!sap||/^(SAP|CODIGO|CÓDIGO)$/.test(sap))continue;
+   const key=lastC+'|'+sap,o=out.get(key);
+   if(o){o.expected+=num(raw('expected'));o.received+=num(raw('received'));if(g('obs'))o.obs=[o.obs,g('obs')].filter(Boolean).join(' · ');continue}
+   out.set(key,{container:lastC,sap,description:g('description')||'SIN DESCRIPCION',expected:num(raw('expected')),received:num(raw('received')),po:g('po')||lastPo||'S/N',fecha:toDate(raw('fecha')||lastF),team:g('team')||'EQUIPO 1',obs:g('obs'),historico:true});
+  }
+  return {sheet,items:[...out.values()]};
+ }
+ function preview(){
+  const it=parsed.items,conts=new Set(it.map(i=>i.container)),sum=k=>it.reduce((a,i)=>a+i[k],0).toLocaleString('es-MX'),esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  $('bprev').hidden=false;
+  $('bprev').innerHTML=`<div class="kv"><div>Contenedores<b>${conts.size.toLocaleString('es-MX')}</b></div><div>Partidas<b>${it.length.toLocaleString('es-MX')}</b></div><div>Pedida<b>${sum('expected')}</b></div><div>Física<b>${sum('received')}</b></div></div><div class="tw" style="max-height:180px"><table><thead><tr><th>Contenedor</th><th>SAP</th><th>Descripción</th><th class="n">Pedida</th><th class="n">Física</th></tr></thead><tbody>${it.slice(0,6).map(i=>`<tr><td>${esc(i.container)}</td><td>${esc(i.sap)}</td><td>${esc(i.description)}</td><td class="n">${i.expected}</td><td class="n">${i.received}</td></tr>`).join('')}</tbody></table></div>`;
+ }
+ async function pick(file){
+  if(!file)return;parsed=null;$('bload').disabled=true;$('bprev').hidden=true;prog(null);
+  $('bname').textContent=file.name;$('bdrop').classList.add('ready');st('Leyendo archivo…');
+  try{parsed=await parse(file);if(!parsed.items.length)throw new Error('El archivo no tiene partidas con contenedor y SAP.');
+   preview();$('bload').disabled=false;st(`Hoja "${parsed.sheet}" lista. Revisa la vista previa y presiona "Cargar historial".`);
+  }catch(e){$('bdrop').classList.remove('ready');st(e.message||String(e),'er')}
+ }
+ async function save(){
+  const u=cur();if(!u||u.role!=='Supervisor')return perr();if(!parsed?.items.length)return;
+  $('bload').disabled=true;$('bclr').disabled=true;prog(0);
+  try{
+   try{await firebaseReady}catch(_){}
+   const idx=new Map(D.items.map(i=>[fullCont(i.container).toUpperCase()+'|'+String(i.sap).toUpperCase(),i]));
+   const recs=parsed.items.map((it,n)=>{const o=idx.get(it.container+'|'+it.sap);return {...(o||{}),...it,id:o?.id||('H'+Date.now().toString(36)+n.toString(36)+Math.random().toString(36).slice(2,6))}});
+   if(db){for(let i=0;i<recs.length;i+=400){const b=fs.writeBatch(db);recs.slice(i,i+400).forEach(r=>b.set(fs.doc(db,'wms_items',r.id),r));await b.commit();prog((i+400)/recs.length);st(`Guardando… ${Math.min(i+400,recs.length).toLocaleString('es-MX')} de ${recs.length.toLocaleString('es-MX')}`)}}
+   const ids=new Set(recs.map(r=>r.id));D.items=[...recs,...D.items.filter(i=>!ids.has(i.id))];if(!db)sl();
+   prog(1);draw();const c=new Set(recs.map(r=>r.container)).size;
+   st(`Historial cargado: ${c} contenedores, ${recs.length.toLocaleString('es-MX')} partidas${db?' guardadas en Firebase':' guardadas en este equipo'}.`,'ok');toast('Historial cargado: '+c+' contenedores');parsed=null;
+  }catch(e){st('NO SE COMPLETÓ LA CARGA: '+(e.code||'')+' '+(e.message||e),'er');$('bload').disabled=false}
+  finally{$('bclr').disabled=false}
+ }
+ const z=$('bdrop');
+ ['dragenter','dragover'].forEach(t=>z.addEventListener(t,e=>{e.preventDefault();z.classList.add('on')}));
+ ['dragleave','drop'].forEach(t=>z.addEventListener(t,e=>{e.preventDefault();z.classList.remove('on')}));
+ z.addEventListener('drop',e=>pick(e.dataTransfer.files[0]));
+ $('bfile').onchange=e=>pick(e.target.files[0]);
+ $('bload').onclick=save;
+ $('bclr').onclick=()=>{parsed=null;$('bfile').value='';$('bname').textContent='Arrastra el archivo aquí o haz clic para seleccionarlo';$('bdrop').classList.remove('ready');$('bprev').hidden=true;$('bstat').hidden=true;prog(null);$('bload').disabled=true};
+})();
 
 // Alta rápida de partida individual.
 $('nf').onsubmit=async ev=>{
