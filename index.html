@@ -792,7 +792,13 @@ async function saveAccessEvent(record){
     D.access.unshift(record);
     sl();
   }
-  if(db)D.access.unshift(record);
+  // El listener onSnapshot puede recibir el evento antes de que termine setDoc.
+  // Actualiza por ID para evitar duplicados en la bitácora.
+  if(db){
+    const existingIndex=D.access.findIndex(x=>String(x.id)===String(record.id));
+    if(existingIndex>=0) D.access[existingIndex]=record;
+    else D.access.unshift(record);
+  }
   D.access.sort((a,b)=>(b.t||0)-(a.t||0));
   return true;
 }
