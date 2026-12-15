@@ -1052,7 +1052,28 @@ $('vf').onsubmit=async ev=>{
 };
 
 $('finishContainer').onclick=async()=>{const u=cur(),c=ss.cont||u?.cont;if(!u||!c)return toast('No hay contenedor asignado','wa');if(!await ask('¿Marcar '+c+' como FINALIZADO y liberar al verificador '+u.name+'?'))return;try{const now=Date.now();await put('finished',{id:'F'+c,container:c,uid:u.id,verifier:u.name,finishedAt:now,status:'FINALIZADO'},1);for(const b of D.counts.filter(x=>x.container===c&&x.uid===u.id&&x.status!=='CONCILIADO'))await put('counts',{...b,status:'FINALIZADO',finishedAt:now},1);const remaining=(Array.isArray(u.assignedContainers)?u.assignedContainers:[]).filter(x=>fullCont(x)!==fullCont(c));for(const item of D.items.filter(i=>fullCont(i.container)===fullCont(c)&&[i.verifierId,i.assignedTo,i.assignedVerifierId].some(v=>String(v||'')===String(u.id))))await put('items',{...item,verifierId:'',assignedTo:'',assignedVerifierId:'',verifierName:''},1);await put('users',{...u,cont:remaining[remaining.length-1]||'',assignedContainers:remaining},1);ss.cont='';ss.countStartedAt=0;ss.lastCountAt=0;ss.lastCountScope='';sv();draw();toast('Contenedor '+c+' finalizado. Asignación liberada')}catch(err){draw();toast('No se completó la finalización: '+err.message+'. Revisa el estado del contenedor antes de repetir la operación.','er')}};
-setInterval(()=>{const u=cur();if(u&&u.role==='Verificador')putQuiet('presence',{id:u.id,name:u.name,container:ss.cont||'',last:Date.now(),sap:(D.counts.find(b=>b.uid===u.id)||{}).sap||''},'No se pudo actualizar presencia')},30000);
+// La presencia es un indicador auxiliar: se actualiza con setDoc directo
+// para evitar conflictos de comparación de versiones entre dispositivos.
+let presenceWarned=false,presenceBusy=false;
+async function updateVerifierPresence(){
+ const u=cur();if(!u||u.role!=='Verificador'||presenceBusy)return;
+ presenceBusy=true;
+ try{
+  await firebaseReady;
+  const record={id:u.id,name:u.name,container:ss.cont||'',last:Date.now(),sap:(D.counts.find(b=>b.uid===u.id)||{}).sap||''};
+  if(db){
+   await fs.setDoc(fs.doc(db,'wms_presence',record.id),record,{merge:true});
+   const ix=D.presence.findIndex(x=>x.id===record.id);if(ix>=0)D.presence[ix]={...D.presence[ix],...record};else D.presence.push(record);
+  }else if(!FB){const ix=D.presence.findIndex(x=>x.id===record.id);if(ix>=0)D.presence[ix]=record;else D.presence.push(record);sl();}
+  else throw new Error('Firebase no está conectado');
+  presenceWarned=false;
+ }catch(err){
+  // No bloquear ni interrumpir la captura de conteos por un fallo de presencia.
+  if(!presenceWarned){console.warn('No se pudo actualizar presencia:',err);presenceWarned=true;}
+ }finally{presenceBusy=false;}
+}
+setInterval(updateVerifierPresence,30000);
+updateVerifierPresence();
 // ---------- team leader
 let CK=new Set(),CH={};
 // Índices agregados reutilizables: evitan recorrer todos los conteos y partidas
