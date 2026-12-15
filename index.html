@@ -995,11 +995,61 @@ function clr(){
   $('sap').focus();
 }
 $('clr').onclick = clr;
-// Evita doble envío por doble clic/Enter en la misma sesión de captura.
+// Guardado de conteos: los IDs son nuevos y únicos, por lo que se usa
+// setDoc directamente en lugar de comparar una copia local potencialmente atrasada
+// dentro de una transacción. Esto evita falsos conflictos entre dispositivos.
 let countSubmitting=false;
-$('vf').onsubmit=async ev=>{ev.preventDefault();if(countSubmitting)return;const u=cur(),s=$('sap').value.trim().toUpperCase(),m=D.items.find(i=>i.container===ss.cont&&i.sap===s);if(!s)return;if(appSettings().onlyPacking&&!m){toast('Configuración del Team Leader: solo puedes capturar SAP incluidos en el packing.','er');$('sap').focus();return;}
-countSubmitting=true;const now=Date.now(),timeScope=String(u.id)+'|'+String(fullCont(ss.cont)),sameScope=ss.lastCountScope===timeScope,gapMs=sameScope&&ss.lastCountAt?Math.max(0,now-ss.lastCountAt):0,elapsedMs=Math.min(gapMs,5*60*1000);const o={id:'C'+now+Math.random().toString(36).slice(2,5),uid:u.id,verifier:u.name,checkedBy:u.name,container:ss.cont,team:ss.team||'EQUIPO 1',sap:s,desc:($('desc').value||m?.description||'SIN DESCRIPCION').toUpperCase(),qty:Math.max(0,+$('qty').value||0),cond:$('cond').value,notes:$('notes').value,t:now,elapsedMs,timeModel:'active-v3',status:'PENDIENTE'};
-try{await put('counts',o);ss.lastCountAt=now;ss.lastCountScope=timeScope;ss.countStartedAt=ss.countStartedAt||now;sv();toast(`Guardado ${s}: ${o.qty} pzs`);if(!m)toast('Ojo: '+s+' no está en el packing','wa');clr()}catch(err){toast('No se guardó el conteo. Conserva los datos en pantalla e intenta de nuevo. '+err.message,'er')}finally{countSubmitting=false}};
+async function saveVerifierCount(record){
+  await firebaseReady;
+  if(FB&&(!db||!allDataReady)){
+    throw new Error('Firebase aún no está listo. Espera a que la aplicación indique “Conectado” y vuelve a guardar.');
+  }
+  if(db){
+    await fs.setDoc(fs.doc(db,'wms_counts',record.id),record);
+  }else if(FB){
+    throw new Error('Firebase está configurado, pero no hay conexión. El conteo no se guardó localmente.');
+  }else{
+    D.counts.unshift(record);
+    sl();
+  }
+  if(db)D.counts.unshift(record);
+  aggregateCache=null;
+  queueWmsDraw();
+  return true;
+}
+$('vf').onsubmit=async ev=>{
+  ev.preventDefault();
+  if(countSubmitting)return;
+  const u=cur(),s=$('sap').value.trim().toUpperCase(),container=fullCont(ss.cont||u?.cont);
+  if(!u||u.role!=='Verificador'){toast('No se pudo identificar la sesión del verificador. Vuelve a iniciar sesión.','er');return;}
+  if(!container){toast('No tienes un contenedor asignado. Solicita la asignación al Team Leader.','er');return;}
+  if(!s){toast('Escanea o escribe un código SAP antes de guardar.','er');$('sap').focus();return;}
+  const m=D.items.find(i=>fullCont(i.container)===container&&String(i.sap||'').trim().toUpperCase()===s);
+  if(appSettings().onlyPacking&&!m){toast('Configuración del Team Leader: solo puedes capturar SAP incluidos en el packing. Verifica el contenedor y el código SAP.','er');$('sap').focus();return;}
+  countSubmitting=true;
+  const now=Date.now(),timeScope=String(u.id)+'|'+container;
+  const sameScope=ss.lastCountScope===timeScope;
+  const gapMs=sameScope&&ss.lastCountAt?Math.max(0,now-ss.lastCountAt):0;
+  const elapsedMs=Math.min(gapMs,5*60*1000);
+  const o={
+    id:'C'+now+Math.random().toString(36).slice(2,9),
+    uid:u.id,verifier:u.name,checkedBy:u.name,container,
+    team:ss.team||'EQUIPO 1',sap:s,
+    desc:($('desc').value||m?.description||'SIN DESCRIPCION').toUpperCase(),
+    qty:Math.max(0,+$('qty').value||0),cond:$('cond').value,
+    notes:$('notes').value,t:now,elapsedMs,timeModel:'active-v3',status:'PENDIENTE'
+  };
+  try{
+    await saveVerifierCount(o);
+    ss.cont=container;ss.lastCountAt=now;ss.lastCountScope=timeScope;
+    ss.countStartedAt=ss.countStartedAt||now;sv();
+    toast(`Conteo guardado y sincronizado: ${s} · ${o.qty} pzs`);
+    if(!m)toast('Aviso: el SAP no está en el packing.','wa');
+    clr();
+  }catch(err){
+    toast('NO SE GUARDÓ el conteo. Tus datos siguen en pantalla. '+(err.code?err.code+' · ':'')+err.message,'er');
+  }finally{countSubmitting=false;}
+};
 
 $('finishContainer').onclick=async()=>{const u=cur(),c=ss.cont||u?.cont;if(!u||!c)return toast('No hay contenedor asignado','wa');if(!await ask('¿Marcar '+c+' como FINALIZADO y liberar al verificador '+u.name+'?'))return;try{const now=Date.now();await put('finished',{id:'F'+c,container:c,uid:u.id,verifier:u.name,finishedAt:now,status:'FINALIZADO'},1);for(const b of D.counts.filter(x=>x.container===c&&x.uid===u.id&&x.status!=='CONCILIADO'))await put('counts',{...b,status:'FINALIZADO',finishedAt:now},1);const remaining=(Array.isArray(u.assignedContainers)?u.assignedContainers:[]).filter(x=>fullCont(x)!==fullCont(c));for(const item of D.items.filter(i=>fullCont(i.container)===fullCont(c)&&[i.verifierId,i.assignedTo,i.assignedVerifierId].some(v=>String(v||'')===String(u.id))))await put('items',{...item,verifierId:'',assignedTo:'',assignedVerifierId:'',verifierName:''},1);await put('users',{...u,cont:remaining[remaining.length-1]||'',assignedContainers:remaining},1);ss.cont='';ss.countStartedAt=0;ss.lastCountAt=0;ss.lastCountScope='';sv();draw();toast('Contenedor '+c+' finalizado. Asignación liberada')}catch(err){draw();toast('No se completó la finalización: '+err.message+'. Revisa el estado del contenedor antes de repetir la operación.','er')}};
 setInterval(()=>{const u=cur();if(u&&u.role==='Verificador')putQuiet('presence',{id:u.id,name:u.name,container:ss.cont||'',last:Date.now(),sap:(D.counts.find(b=>b.uid===u.id)||{}).sap||''},'No se pudo actualizar presencia')},30000);
