@@ -1061,7 +1061,13 @@ async function saveVerifierCount(record){
     D.counts.unshift(record);
     sl();
   }
-  if(db)D.counts.unshift(record);
+  // Firestore onSnapshot puede insertar este mismo registro antes de que
+  // termine setDoc. Actualiza por ID en vez de agregar una segunda fila.
+  if(db){
+    const existingIndex=D.counts.findIndex(x=>String(x.id)===String(record.id));
+    if(existingIndex>=0) D.counts[existingIndex]=record;
+    else D.counts.unshift(record);
+  }
   aggregateCache=null;
   queueWmsDraw();
   return true;
