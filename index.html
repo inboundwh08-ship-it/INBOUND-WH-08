@@ -2,7 +2,7 @@
 <html lang="es"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>WMS Recibo</title>
-<meta name="description" content="Aplicación de recepción de piezas de almacén: cada usuario entra con su cuenta. Los verificadores consultan cantidades solicitadas y registran el conteo físico (móvil o PC); el supervisor carga packing lists, concilia, administra usuarios y asigna contenedores. Parecido a un WMS o panel de recibo.">
+<meta name="description" content="Aplicación de recepción de piezas de almacén: cada usuario entra con su cuenta. Los verificadores consultan cantidades solicitadas y registran el conteo físico (móvil o PC); el Team Leader carga packing lists, concilia, administra usuarios y asigna contenedores. Parecido a un WMS o panel de recibo.">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
@@ -716,7 +716,7 @@ body.dark input,body.dark select,body.dark textarea{background:#101827;color:var
   <section data-t="his" class="card" style="margin-top:12px"><h2>Mis conteos <span id="hb" class="tag"></span></h2><div id="hl"></div></section>
 </div>
 </div>
-<!-- SUPERVISOR -->
+<!-- TEAM LEADER -->
 <div id="S" hidden style="display:grid;gap:12px">
 <section data-t="mon" class="gv"><div id="kpiScope" class="kpi-scope"></div><div class="kp" id="kp"></div><div class="kp" id="kd"></div>
 <div class="g3"><div class="card"><h2 id="c1t">Pedidas vs recibidas por contenedor</h2><div class="cv"><canvas id="c1"></canvas></div></div><div class="card"><h2>Estatus de líneas</h2><div class="cv"><canvas id="c2"></canvas></div></div><div class="card"><h2>Pz recibidas por equipo</h2><div class="cv"><canvas id="c3"></canvas></div></div></div>
@@ -757,7 +757,7 @@ body.dark input,body.dark select,body.dark textarea{background:#101827;color:var
   <div class="function-row"><div><b>Mostrar también la descripción original</b><small>Debajo de la traducción aparece el texto original del packing, útil para comparar con la etiqueta de la caja.</small></div><select id="showOriginal"><option value="no">No</option><option value="yes">Sí</option></select></div>
   <div class="function-footer"><small id="translationStatus">Las descripciones se mostrarán según la configuración.</small><button type="button" class="ok" id="translatePending">Traducir pendientes</button></div>
  </div>
-<div class="card"><h2>Usuarios, accesos y asignación de packing</h2><form id="uf" class="row" style="flex-wrap:wrap"><input id="un" placeholder="Nombre" required><input id="up" placeholder="Contraseña" required style="max-width:120px"><select id="ur" style="max-width:130px"><option>Verificador</option><option>Supervisor</option><option>KPIs</option></select><button>Crear</button></form><div class="tw"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Contraseña</th><th>Packing asignado</th><th>Último acceso</th><th></th></tr></thead><tbody id="ul"></tbody></table></div></div>
+<div class="card"><h2>Usuarios, accesos y asignación de packing</h2><form id="uf" class="row" style="flex-wrap:wrap"><input id="un" placeholder="Nombre" required><input id="up" placeholder="Contraseña" required style="max-width:120px"><select id="ur" style="max-width:130px"><option>Verificador</option><option>Team Leader</option><option>KPIs</option></select><button>Crear</button></form><div class="tw"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Contraseña</th><th>Packing asignado</th><th>Último acceso</th><th></th></tr></thead><tbody id="ul"></tbody></table></div></div>
 <div class="card"><h2>Conectados ahora <span id="ob" class="tag"></span></h2><div id="vr"></div></div>
 <div class="card"><h2>Bitácora de accesos</h2><div id="al"></div></div>
 </section></div>
@@ -766,21 +766,21 @@ body.dark input,body.dark select,body.dark textarea{background:#101827;color:var
 <div id="cf" hidden><div class="card" style="max-width:340px;width:100%"><h2>Confirmar</h2><p id="cm" style="font-weight:600"></p><div class="row" style="justify-content:flex-end"><button class="g" id="cn">Cancelar</button><button class="er" style="background:var(--er);color:#fff;padding:9px 14px" id="cy">Confirmar</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id),e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const DEF=[{id:'U1',name:'Carlos Mendoza',role:'Verificador',pw:'123',cont:''},{id:'U2',name:'Ana Soto',role:'Verificador',pw:'123',cont:''},{id:'U3',name:'Luis Reyes',role:'Verificador',pw:'123',cont:''},{id:'U0',name:'Supervisor',role:'Supervisor',pw:'admin',cont:''},{id:'U9',name:'Consulta KPIs',role:'KPIs',pw:'kpi',cont:''}];
+const DEF=[{id:'U1',name:'Carlos Mendoza',role:'Verificador',pw:'123',cont:''},{id:'U2',name:'Ana Soto',role:'Verificador',pw:'123',cont:''},{id:'U3',name:'Luis Reyes',role:'Verificador',pw:'123',cont:''},{id:'U0',name:'Team Leader',role:'Team Leader',pw:'admin',cont:''},{id:'U9',name:'Consulta KPIs',role:'KPIs',pw:'kpi',cont:''}];
 const D={items:[],users:[],counts:[],presence:[],access:[],finished:[],settings:[]};let db=null,ss={},built='',firebaseReady=Promise.resolve(false);
 try{ss=JSON.parse(sessionStorage.wms||'{}')}catch(_){}
 const sv=()=>{try{sessionStorage.wms=JSON.stringify(ss)}catch(_){}};
-const users=()=>{if(FB)return D.users.filter(u=>!u.deleted);const m=new Map(DEF.map(u=>[u.id,u]));D.users.forEach(u=>m.set(u.id,{...(m.get(u.id)||{}),...u}));return [...m.values()].filter(u=>!u.deleted)},cur=()=>users().find(u=>u.id===ss.uid),appSettings=()=>({id:'main',onlyPacking:true,sapCapture:'both',selectPacking:false,showRequested:true,autoTranslate:false,showOriginal:false,...(D.settings.find(x=>x.id==='main')||{})});
+const normalizeRole=u=>({...u,role:u.role==='Supervisor'?'Team Leader':u.role}),users=()=>{if(FB)return D.users.filter(u=>!u.deleted).map(normalizeRole);const m=new Map(DEF.map(u=>[u.id,u]));D.users.forEach(u=>m.set(u.id,{...(m.get(u.id)||{}),...u}));return [...m.values()].filter(u=>!u.deleted).map(normalizeRole)},cur=()=>users().find(u=>u.id===ss.uid),appSettings=()=>({id:'main',onlyPacking:true,sapCapture:'both',selectPacking:false,showRequested:true,autoTranslate:false,showOriginal:false,...(D.settings.find(x=>x.id==='main')||{})});
 const bc=window.BroadcastChannel?new BroadcastChannel('wms'):null;
 const ld=()=>{try{Object.assign(D,JSON.parse(localStorage.wmsD||'{}'))}catch(_){}},sl=()=>{try{localStorage.wmsD=JSON.stringify(D)}catch(_){}bc&&bc.postMessage(1)};
-let __wmsDrawTimer=0;function queueWmsDraw(){clearTimeout(__wmsDrawTimer);__wmsDrawTimer=setTimeout(()=>{const u=cur();if(!u)return;if(u.role==='Supervisor'||u.role==='KPIs'){drawS();if(ss.tab==='vk')drawVK()}else drawV()},220)}
+let __wmsDrawTimer=0;function queueWmsDraw(){clearTimeout(__wmsDrawTimer);__wmsDrawTimer=setTimeout(()=>{const u=cur();if(!u)return;if(u.role==='Team Leader'||u.role==='KPIs'){drawS();if(ss.tab==='vk')drawVK()}else drawV()},220)}
 if(bc)bc.onmessage=()=>{ld();queueWmsDraw()};
 function toast(m,k){const t=document.createElement('div');t.textContent=(k==='er'?'⚠ ':k==='wa'?'● ':'✓ ')+m;if(k)t.className=k;$('toast').appendChild(t);setTimeout(()=>t.remove(),k==='er'?5000:2800)}
 let cfr=null;function ask(m){$('cm').textContent=m;$('cf').hidden=false;return new Promise(r=>cfr=r)}
 $('cy').onclick=()=>{$('cf').hidden=true;cfr&&cfr(true)};$('cn').onclick=()=>{$('cf').hidden=true;cfr&&cfr(false)};
 function putQuiet(c,o,label){put(c,o,1).catch(err=>toast((label||'No se pudo sincronizar')+': '+err.message,'er'))}
 function logA(u,act){putQuiet('access',{id:'A'+Date.now()+Math.random().toString(36).slice(2,4),uid:u.id,name:u.name,role:u.role,act,t:Date.now()},'No se pudo guardar la bitácora')}
-const perr=()=>{if(!perr.t){perr.t=1;toast('Sin permiso: solo el supervisor puede cambiar esto','er');setTimeout(()=>perr.t=0,4000)}};
+const perr=()=>{if(!perr.t){perr.t=1;toast('Sin permiso: solo el Team Leader puede cambiar esto','er');setTimeout(()=>perr.t=0,4000)}};
 const FIREBASE_CONFIG={apiKey:"AIzaSyDGTilUbfhghN5XW_ZfMC37hsc2hFv0HWE",authDomain:"recibo-wh08-prueba-2.firebaseapp.com",projectId:"recibo-wh08-prueba-2",storageBucket:"recibo-wh08-prueba-2.firebasestorage.app",messagingSenderId:"478245497169",appId:"1:478245497169:web:31c6b622520744ccd48b70"}; // ← pega aquí tu firebaseConfig ({apiKey:"…",projectId:"…",…}) para que TODOS los dispositivos se conecten solos
 let fs=null,FE='',FB=FIREBASE_CONFIG,usersSnapshotReady=false,allDataReady=false;const DATA_COLLECTIONS=['items','users','counts','presence','access','finished','settings'],initialSnapshots=new Set();if(!FB){try{FB=JSON.parse(localStorage.wmsFb||'null')}catch(_){}allDataReady=true;}
 // Comparación estable para detectar si otro dispositivo cambió el documento
@@ -838,7 +838,7 @@ async function del(c,id,q){
   }
 }
 firebaseReady=(async()=>{await 0;if(FB){try{const V='https://www.gstatic.com/firebasejs/10.12.2/',a=await import(V+'firebase-app.js');fs=await import(V+'firebase-firestore.js');db=fs.getFirestore(a.initializeApp(FB));
-DATA_COLLECTIONS.forEach(c=>fs.onSnapshot(fs.collection(db,'wms_'+c),s=>{D[c]=s.docs.map(d=>d.data());if(c==='items'||c==='counts')aggregateCache=null;initialSnapshots.add(c);allDataReady=initialSnapshots.size===DATA_COLLECTIONS.length;$('mode').textContent=allDataReady?'Conectado · datos compartidos en tiempo real':'Sincronizando datos de Firebase · '+initialSnapshots.size+'/'+DATA_COLLECTIONS.length;if(c==='users'){usersSnapshotReady=true;if(!cur())draw()}if(allDataReady&&cur())queueWmsDraw();if(c==='counts'||c==='access')D[c].sort((a,b)=>b.t-a.t);const u=cur();if(!u)return;let relevant=false;if(u.role==='Supervisor'||u.role==='KPIs'){relevant=c!=='presence'&&c!=='access'||(c==='presence'&&ss.tab==='vk')||(c==='access'&&ss.tab==='adm')}else if(c==='items'||c==='users'||c==='settings')relevant=true;else if(c==='counts')relevant=s.docChanges().some(ch=>{const b=ch.doc.data();return b.uid===u.id||fullCont(b.container)===fullCont(ss.cont)});if(relevant)queueWmsDraw()},x=>{$('mode').textContent='Error de Firebase: '+(x.code||x.message);toast('Firebase: '+(x.code||'error')+' · revisa reglas y configuración','er')}))}catch(x){db=null;FE=String(x&&x.message||x);toast('No pude conectar con Firebase','er')}}
+DATA_COLLECTIONS.forEach(c=>fs.onSnapshot(fs.collection(db,'wms_'+c),s=>{D[c]=s.docs.map(d=>d.data());if(c==='items'||c==='counts')aggregateCache=null;initialSnapshots.add(c);allDataReady=initialSnapshots.size===DATA_COLLECTIONS.length;$('mode').textContent=allDataReady?'Conectado · datos compartidos en tiempo real':'Sincronizando datos de Firebase · '+initialSnapshots.size+'/'+DATA_COLLECTIONS.length;if(c==='users'){usersSnapshotReady=true;if(!cur())draw()}if(allDataReady&&cur())queueWmsDraw();if(c==='counts'||c==='access')D[c].sort((a,b)=>b.t-a.t);const u=cur();if(!u)return;let relevant=false;if(u.role==='Team Leader'||u.role==='KPIs'){relevant=c!=='presence'&&c!=='access'||(c==='presence'&&ss.tab==='vk')||(c==='access'&&ss.tab==='adm')}else if(c==='items'||c==='users'||c==='settings')relevant=true;else if(c==='counts')relevant=s.docChanges().some(ch=>{const b=ch.doc.data();return b.uid===u.id||fullCont(b.container)===fullCont(ss.cont)});if(relevant)queueWmsDraw()},x=>{$('mode').textContent='Error de Firebase: '+(x.code||x.message);toast('Firebase: '+(x.code||'error')+' · revisa reglas y configuración','er')}))}catch(x){db=null;FE=String(x&&x.message||x);toast('No pude conectar con Firebase','er')}}
 if(!FB)ld();
 $('mode').textContent=db?(allDataReady?'Conectado · datos compartidos en tiempo real':'Conectando y sincronizando Firebase… 0/'+DATA_COLLECTIONS.length):FB?'Firebase configurado · sin conexión (guardado bloqueado)'+(FE?' · Motivo: '+FE:''):'Modo local · solo este navegador (sin base compartida)';draw();return !!db})();
 $('fbs').onclick=()=>{const t=$('fbt').value,a=t.indexOf('{'),b=t.lastIndexOf('}');try{const o=new Function('return('+t.slice(a,b+1)+')')();if(!o.projectId)throw 0;localStorage.wmsFb=JSON.stringify(o);location.reload()}catch(_){toast('Configuración no válida: copia el bloque firebaseConfig completo','er')}};
@@ -857,7 +857,7 @@ function tabs(){Object.values(CH).forEach(c=>c.resize());document.querySelectorA
 function draw(){const u=cur();document.body.classList.toggle('pc',isPc());$('bv').textContent=isPc()?'Móvil':'PC';
 document.body.classList.toggle('lg',!u);if(!u){$('app').hidden=true;$('login').hidden=false;document.body.classList.add('lg');const p=$('lu').value;$('lu').innerHTML=users().map(x=>`<option value="${e(x.id)}">${e(x.name)} (${e(x.role)})</option>`).join('');if(p)$('lu').value=p;if(FB&&!usersSnapshotReady)$('mode').textContent='Conectando con Firebase y cargando usuarios…';if(FB&&usersSnapshotReady&&!users().length)$('mode').textContent='Firebase conectado, pero no hay usuarios registrados en wms_users.';$('nv').innerHTML='';return}
 $('login').hidden=true;$('app').hidden=false;$('who').textContent=u.name+' · '+u.role;$('md').textContent=db?'● en línea':'● local';
-const sup=u.role==='Supervisor',kp=u.role==='KPIs',ver=!sup&&!kp;$('V').hidden=!ver;$('S').hidden=ver;
+const sup=u.role==='Team Leader',kp=u.role==='KPIs',ver=!sup&&!kp;$('V').hidden=!ver;$('S').hidden=ver;
 if(built!==u.id+u.role){built=u.id+u.role;const T=sup?[['mon','KPIs'],['vk','Verificadores'],['cn','Contenedores'],['dif','Diferencias'],['rec','Conciliar'],['log','Bitácora'],['pk','Packing'],['adm','Accesos']]:kp?[['mon','KPIs'],['vk','Verificadores']]:[['scan','Escanear'],['cat','Packing'],['his','Mis conteos']];if(!T.some(t=>t[0]===ss.tab))ss.tab=T[0][0];
 $('nv').innerHTML=T.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join('');$('nv').onclick=ev=>ev.target.dataset.t&&setTab(ev.target.dataset.t);if(ver){$('vt').value=ss.team||'EQUIPO 1';setTimeout(()=>$('sap').focus(),80)}}
 $('nv').hidden=kp||(ver&&isPc());tabs();if(ver)drawV();else{drawS();if(ss.tab==='vk')drawVK()}}
@@ -905,7 +905,7 @@ function drawV(){
   $('dl').innerHTML=list.map(i=>`<option value="${e(i.sap)}" label="${e(i.description)}">`).join('');
   const q=$('cs').value.trim().toLowerCase(),statusOf=i=>{const qty=cn.filter(b=>String(b.sap)===String(i.sap)).reduce((a,b)=>a+(+b.qty||0),0),expected=+i.expected||0,has=cn.some(b=>String(b.sap)===String(i.sap));return !has?'PENDIENTE':expected===0&&qty>0?'NO EN P.O.':qty===expected?'COMPLETO':qty<expected?'FALTANTE':'SOBRANTE'};
   const vf=$('verifierPackingFilter')?.value||'TODOS',f=list.filter(i=>(!q||(i.sap+' '+i.description).toLowerCase().includes(q))&&(vf==='TODOS'||statusOf(i)===vf));$('cb').textContent=f.length+' SAPs';
-  $('cl').innerHTML=f.length?f.map(i=>{const st=statusOf(i),qty=cn.filter(b=>String(b.sap)===String(i.sap)).reduce((a,b)=>a+(+b.qty||0),0);return`<div class="li" data-p="${e(i.sap)}" style="cursor:pointer"><div><b class="mono">${e(i.sap)}</b><small>${e(i.description)}</small>${appSettings().showRequested?`<small><b>Solicitada: ${(+i.expected||0).toLocaleString('es-MX')} pzs · Contada: ${qty.toLocaleString('es-MX')}</b></small>`:''}</div><span class="tag ${st==='COMPLETO'?'t-ok':st==='FALTANTE'?'t-er':st==='SOBRANTE'?'t-am':st==='NO EN P.O.'?'t-np':''}">${st}</span></div>`}).join(''):`<p style="color:var(--mu)">${ss.cont?'No hay partidas con ese filtro.':'No tienes Packing List asignados. Solicita al supervisor que te asigne uno.'}</p>`;
+  $('cl').innerHTML=f.length?f.map(i=>{const st=statusOf(i),qty=cn.filter(b=>String(b.sap)===String(i.sap)).reduce((a,b)=>a+(+b.qty||0),0);return`<div class="li" data-p="${e(i.sap)}" style="cursor:pointer"><div><b class="mono">${e(i.sap)}</b><small>${e(i.description)}</small>${appSettings().showRequested?`<small><b>Solicitada: ${(+i.expected||0).toLocaleString('es-MX')} pzs · Contada: ${qty.toLocaleString('es-MX')}</b></small>`:''}</div><span class="tag ${st==='COMPLETO'?'t-ok':st==='FALTANTE'?'t-er':st==='SOBRANTE'?'t-am':st==='NO EN P.O.'?'t-np':''}">${st}</span></div>`}).join(''):`<p style="color:var(--mu)">${ss.cont?'No hay partidas con ese filtro.':'No tienes Packing List asignados. Solicita al Team Leader que te asigne uno.'}</p>`;
   const mine=D.counts.filter(b=>b.uid===u.id&&b.status!=='CONCILIADO'&&b.status!=='FINALIZADO');$('hb').textContent=mine.length;
   $('hl').innerHTML=mine.length?mine.slice(0,40).map(b=>`<div class="li"><div><b class="mono">${e(b.sap)}</b> <span class="tag ${b.status==='CONCILIADO'?'t-ok':'t-am'}">${e(b.status)}</span><small>${e(b.desc)} · ${e(b.container)} · ${new Date(b.t).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}</small></div><div class="row" style="flex:0 0 auto"><b class="mono" style="font-size:18px">${b.qty}</b>${b.status==='PENDIENTE'?`<button class="er" data-x="${e(b.id)}">✕</button>`:''}</div></div>`).join(''):'<p style="color:var(--mu)">Aún no registras conteos.</p>';
   updateSapCard();
@@ -997,13 +997,13 @@ function clr(){
 $('clr').onclick = clr;
 // Evita doble envío por doble clic/Enter en la misma sesión de captura.
 let countSubmitting=false;
-$('vf').onsubmit=async ev=>{ev.preventDefault();if(countSubmitting)return;const u=cur(),s=$('sap').value.trim().toUpperCase(),m=D.items.find(i=>i.container===ss.cont&&i.sap===s);if(!s)return;if(appSettings().onlyPacking&&!m){toast('Configuración del supervisor: solo puedes capturar SAP incluidos en el packing.','er');$('sap').focus();return;}
+$('vf').onsubmit=async ev=>{ev.preventDefault();if(countSubmitting)return;const u=cur(),s=$('sap').value.trim().toUpperCase(),m=D.items.find(i=>i.container===ss.cont&&i.sap===s);if(!s)return;if(appSettings().onlyPacking&&!m){toast('Configuración del Team Leader: solo puedes capturar SAP incluidos en el packing.','er');$('sap').focus();return;}
 countSubmitting=true;const now=Date.now(),timeScope=String(u.id)+'|'+String(fullCont(ss.cont)),sameScope=ss.lastCountScope===timeScope,gapMs=sameScope&&ss.lastCountAt?Math.max(0,now-ss.lastCountAt):0,elapsedMs=Math.min(gapMs,5*60*1000);const o={id:'C'+now+Math.random().toString(36).slice(2,5),uid:u.id,verifier:u.name,checkedBy:u.name,container:ss.cont,team:ss.team||'EQUIPO 1',sap:s,desc:($('desc').value||m?.description||'SIN DESCRIPCION').toUpperCase(),qty:Math.max(0,+$('qty').value||0),cond:$('cond').value,notes:$('notes').value,t:now,elapsedMs,timeModel:'active-v3',status:'PENDIENTE'};
 try{await put('counts',o);ss.lastCountAt=now;ss.lastCountScope=timeScope;ss.countStartedAt=ss.countStartedAt||now;sv();toast(`Guardado ${s}: ${o.qty} pzs`);if(!m)toast('Ojo: '+s+' no está en el packing','wa');clr()}catch(err){toast('No se guardó el conteo. Conserva los datos en pantalla e intenta de nuevo. '+err.message,'er')}finally{countSubmitting=false}};
 
 $('finishContainer').onclick=async()=>{const u=cur(),c=ss.cont||u?.cont;if(!u||!c)return toast('No hay contenedor asignado','wa');if(!await ask('¿Marcar '+c+' como FINALIZADO y liberar al verificador '+u.name+'?'))return;try{const now=Date.now();await put('finished',{id:'F'+c,container:c,uid:u.id,verifier:u.name,finishedAt:now,status:'FINALIZADO'},1);for(const b of D.counts.filter(x=>x.container===c&&x.uid===u.id&&x.status!=='CONCILIADO'))await put('counts',{...b,status:'FINALIZADO',finishedAt:now},1);const remaining=(Array.isArray(u.assignedContainers)?u.assignedContainers:[]).filter(x=>fullCont(x)!==fullCont(c));for(const item of D.items.filter(i=>fullCont(i.container)===fullCont(c)&&[i.verifierId,i.assignedTo,i.assignedVerifierId].some(v=>String(v||'')===String(u.id))))await put('items',{...item,verifierId:'',assignedTo:'',assignedVerifierId:'',verifierName:''},1);await put('users',{...u,cont:remaining[remaining.length-1]||'',assignedContainers:remaining},1);ss.cont='';ss.countStartedAt=0;ss.lastCountAt=0;ss.lastCountScope='';sv();draw();toast('Contenedor '+c+' finalizado. Asignación liberada')}catch(err){draw();toast('No se completó la finalización: '+err.message+'. Revisa el estado del contenedor antes de repetir la operación.','er')}};
 setInterval(()=>{const u=cur();if(u&&u.role==='Verificador')putQuiet('presence',{id:u.id,name:u.name,container:ss.cont||'',last:Date.now(),sap:(D.counts.find(b=>b.uid===u.id)||{}).sap||''},'No se pudo actualizar presencia')},30000);
-// ---------- supervisor
+// ---------- team leader
 let CK=new Set(),CH={};
 // Índices agregados reutilizables: evitan recorrer todos los conteos y partidas
 // por cada SAP al dibujar KPIs, tablas y gráficas. Se invalidan en cada cambio local
@@ -1335,7 +1335,7 @@ else if(d.v){$('lc').value=d.v;setTab('log');drawS()}
 else if(d.k){const g=gp(d.k);if(g){try{await rec(g);draw();toast('Conciliado '+g.sap)}catch(err){toast('No se completó la conciliación: '+err.message,'er');draw()}}}
 else if(d.un){const g=gp(d.un),m=g&&mt(g.container,g.sap);if(g){try{if(m)await put('items',{...m,received:0,conc:false,obs:''},1);for(const b of g.rows)await put('counts',{...b,status:'PENDIENTE'},1);draw();toast('Conciliación deshecha','wa')}catch(err){toast('No se pudo completar la reversión: '+err.message,'er');draw()}}}
 else if(d.dg){const g=gp(d.dg);if(g&&await ask('¿Eliminar los '+g.rows.length+' conteos de '+g.sap+'? Úsalo para corregir un error.')){try{for(const b of g.rows)await del('counts',b.id,1);draw();toast('Conteos eliminados','wa')}catch(err){draw();toast('Eliminación incompleta de conteos: '+err.message,'er')}}}};
-const saveFunctionSetting=async(id,key,convert=v=>v)=>{const u=cur();if(!u||u.role!=='Supervisor')return perr();const value=convert($(id).value);try{await put('settings',{...appSettings(),id:'main',[key]:value},1);toast('Configuración actualizada y sincronizada.')}catch(err){toast('No se guardó la configuración: '+err.message,'er')}};
+const saveFunctionSetting=async(id,key,convert=v=>v)=>{const u=cur();if(!u||u.role!=='Team Leader')return perr();const value=convert($(id).value);try{await put('settings',{...appSettings(),id:'main',[key]:value},1);toast('Configuración actualizada y sincronizada.')}catch(err){toast('No se guardó la configuración: '+err.message,'er')}};
 if($('onlyPacking'))$('onlyPacking').onchange=()=>saveFunctionSetting('onlyPacking','onlyPacking',v=>v==='yes');
 $('sapCapture').onchange=()=>saveFunctionSetting('sapCapture','sapCapture');
 $('selectPacking').onchange=()=>saveFunctionSetting('selectPacking','selectPacking',v=>v==='yes');
@@ -1533,7 +1533,7 @@ $('pf').onsubmit=async ev=>{
   if(isError)toast(message,'er');
  };
  const supervisor=cur();
- if(!supervisor||supervisor.role!=='Supervisor')return perr();
+ if(!supervisor||supervisor.role!=='Team Leader')return perr();
  // Evita el fallo intermitente de enviar el formulario antes de que termine la conexión Firebase.
  try{await firebaseReady;}catch(err){return report('No se pudo inicializar Firebase: '+(err.message||err),true);}
  if(!db)return report('NO SE GUARDÓ: Firebase no está conectado. Estado: '+($('mode')?.textContent||FE||'sin conexión')+'. Revisa la conexión antes de importar.',true);
@@ -1678,7 +1678,7 @@ $('pf').onsubmit=async ev=>{
   }catch(e){$('bdrop').classList.remove('ready');st(e.message||String(e),'er')}
  }
  async function save(){
-  const u=cur();if(!u||u.role!=='Supervisor')return perr();if(!parsed?.items.length)return;
+  const u=cur();if(!u||u.role!=='Team Leader')return perr();if(!parsed?.items.length)return;
   $('bload').disabled=true;$('bclr').disabled=true;prog(0);
   let committedRecords=0;
   try{
@@ -1707,7 +1707,7 @@ $('pf').onsubmit=async ev=>{
 // Alta rápida de partida individual.
 $('nf').onsubmit=async ev=>{
   ev.preventDefault();
-  const u=cur();if(!u||u.role!=='Supervisor')return perr();
+  const u=cur();if(!u||u.role!=='Team Leader')return perr();
   const container=$('nc').value.trim().toUpperCase(),sap=$('ns').value.trim().replace(/\s/g,'').toUpperCase();
   const description=$('nd').value.trim(),expected=Number($('ne').value)||0;
   if(!container||!sap||!description)return toast('Completa contenedor, SAP y descripción.','er');
@@ -1717,7 +1717,7 @@ $('nf').onsubmit=async ev=>{
 };
 // Crear usuario, guardar contraseñas, asignaciones y borrar usuarios.
 $('uf').onsubmit=async ev=>{
-  ev.preventDefault();const u=cur();if(!u||u.role!=='Supervisor')return perr();
+  ev.preventDefault();const u=cur();if(!u||u.role!=='Team Leader')return perr();
   const name=$('un').value.trim(),pw=$('up').value.trim(),role=$('ur').value;
   if(!name||!pw)return toast('Escribe nombre y contraseña.','er');
   if(users().some(x=>x.name.toLowerCase()===name.toLowerCase()))return toast('Ya existe un usuario con ese nombre.','er');
@@ -1727,7 +1727,7 @@ $('uf').onsubmit=async ev=>{
 $('S').addEventListener('change',async ev=>{
   const t=ev.target;
   if(t.matches('select[data-a]')){
-    const u=cur();if(!u||u.role!=='Supervisor')return perr();
+    const u=cur();if(!u||u.role!=='Team Leader')return perr();
     const person=users().find(x=>x.id===t.dataset.a);if(!person)return;
     try{
       if(!t.value){
@@ -1753,10 +1753,10 @@ $('S').addEventListener('change',async ev=>{
 });
 $('S').addEventListener('click',async ev=>{
   const b=ev.target.closest('button[data-u]');if(!b)return;
-  const me=cur();if(!me||me.role!=='Supervisor')return perr();
+  const me=cur();if(!me||me.role!=='Team Leader')return perr();
   const id=b.dataset.u,person=users().find(x=>x.id===id);if(!person)return;
   if(id===me.id)return toast('No puedes borrar tu propio usuario mientras estás conectado.','er');
-  if(person.role==='Supervisor'&&users().filter(x=>x.role==='Supervisor').length===1)return toast('No puedes borrar al único supervisor.','er');
+  if(person.role==='Team Leader'&&users().filter(x=>x.role==='Team Leader').length===1)return toast('No puedes borrar al único Team Leader.','er');
   if(!await ask('¿Eliminar el usuario '+person.name+'?'))return;
   try{
     await put('users',{id:person.id,name:person.name,role:person.role,pw:'',cont:'',assignedContainers:[],deleted:true,deletedAt:Date.now()},1);
