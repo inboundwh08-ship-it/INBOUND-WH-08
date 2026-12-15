@@ -779,7 +779,30 @@ function toast(m,k){const t=document.createElement('div');t.textContent=(k==='er
 let cfr=null;function ask(m){$('cm').textContent=m;$('cf').hidden=false;return new Promise(r=>cfr=r)}
 $('cy').onclick=()=>{$('cf').hidden=true;cfr&&cfr(true)};$('cn').onclick=()=>{$('cf').hidden=true;cfr&&cfr(false)};
 function putQuiet(c,o,label){put(c,o,1).catch(err=>toast((label||'No se pudo sincronizar')+': '+err.message,'er'))}
-function logA(u,act){putQuiet('access',{id:'A'+Date.now()+Math.random().toString(36).slice(2,4),uid:u.id,name:u.name,role:u.role,act,t:Date.now()},'No se pudo guardar la bitácora')}
+// La bitácora es un registro nuevo e inmutable: no necesita transacción de comparación.
+// Se guarda directamente para evitar conflictos con la instantánea local de otros equipos.
+async function saveAccessEvent(record){
+  await firebaseReady;
+  if(FB&&(!db||!allDataReady))throw new Error('Firebase no está conectado o todavía está sincronizando.');
+  if(db){
+    await fs.setDoc(fs.doc(db,'wms_access',record.id),record);
+  }else if(FB){
+    throw new Error('Firebase está configurado, pero no hay conexión.');
+  }else{
+    D.access.unshift(record);
+    sl();
+  }
+  if(db)D.access.unshift(record);
+  D.access.sort((a,b)=>(b.t||0)-(a.t||0));
+  return true;
+}
+function logA(u,act){
+  const record={id:'A'+Date.now()+Math.random().toString(36).slice(2,10),uid:u.id,name:u.name,role:u.role,act,t:Date.now()};
+  saveAccessEvent(record).catch(err=>{
+    const detail=err?.code?err.code+' · ': '';
+    toast('No se pudo guardar la bitácora: '+detail+(err?.message||'Error de Firebase'),'er');
+  });
+}
 const perr=()=>{if(!perr.t){perr.t=1;toast('Sin permiso: solo el Team Leader puede cambiar esto','er');setTimeout(()=>perr.t=0,4000)}};
 const FIREBASE_CONFIG={apiKey:"AIzaSyDGTilUbfhghN5XW_ZfMC37hsc2hFv0HWE",authDomain:"recibo-wh08-prueba-2.firebaseapp.com",projectId:"recibo-wh08-prueba-2",storageBucket:"recibo-wh08-prueba-2.firebasestorage.app",messagingSenderId:"478245497169",appId:"1:478245497169:web:31c6b622520744ccd48b70"}; // ← pega aquí tu firebaseConfig ({apiKey:"…",projectId:"…",…}) para que TODOS los dispositivos se conecten solos
 let fs=null,FE='',FB=FIREBASE_CONFIG,usersSnapshotReady=false,allDataReady=false;const DATA_COLLECTIONS=['items','users','counts','presence','access','finished','settings'],initialSnapshots=new Set();if(!FB){try{FB=JSON.parse(localStorage.wmsFb||'null')}catch(_){}allDataReady=true;}
@@ -815,6 +838,32 @@ async function put(c,o,q){
     throw new Error(code+': '+(err?.message||'Firebase rechazó el guardado.'));
   }
 }
+// El verificador puede retirar únicamente sus propios conteos pendientes.
+async function deleteOwnCount(countId,userId){
+  await firebaseReady;
+  if(FB&&(!db||!allDataReady))throw new Error('Firebase no está conectado o todavía está sincronizando.');
+  const record=D.counts.find(x=>String(x.id)===String(countId));
+  if(!record)throw new Error('El conteo ya no aparece en la lista. Actualiza la pantalla.');
+  if(String(record.uid)!==String(userId))throw new Error('Solo puedes eliminar tus propios conteos.');
+  if(record.status==='CONCILIADO'||record.status==='FINALIZADO')throw new Error('Este conteo ya está cerrado y no se puede eliminar desde esta pantalla.');
+  if(db){
+    const ref=fs.doc(db,'wms_counts',String(countId));
+    const snap=await fs.getDoc(ref);
+    if(!snap.exists())throw new Error('El conteo ya no existe en Firebase. Actualiza la pantalla.');
+    const remote=snap.data();
+    if(String(remote.uid)!==String(userId))throw new Error('Firebase confirma que este conteo no pertenece a tu usuario.');
+    if(remote.status==='CONCILIADO'||remote.status==='FINALIZADO')throw new Error('El conteo ya fue cerrado en otro dispositivo.');
+    await fs.deleteDoc(ref);
+  }else if(FB){
+    throw new Error('Firebase está configurado, pero no hay conexión.');
+  }
+  D.counts=D.counts.filter(x=>String(x.id)!==String(countId));
+  aggregateCache=null;
+  if(!db)sl();
+  queueWmsDraw();
+  return true;
+}
+
 async function del(c,id,q){
   if(c==='items'||c==='counts')aggregateCache=null;
   const previous=D[c].find(x=>x.id===id);
@@ -907,10 +956,10 @@ function drawV(){
   const vf=$('verifierPackingFilter')?.value||'TODOS',f=list.filter(i=>(!q||(i.sap+' '+i.description).toLowerCase().includes(q))&&(vf==='TODOS'||statusOf(i)===vf));$('cb').textContent=f.length+' SAPs';
   $('cl').innerHTML=f.length?f.map(i=>{const st=statusOf(i),qty=cn.filter(b=>String(b.sap)===String(i.sap)).reduce((a,b)=>a+(+b.qty||0),0);return`<div class="li" data-p="${e(i.sap)}" style="cursor:pointer"><div><b class="mono">${e(i.sap)}</b><small>${e(i.description)}</small>${appSettings().showRequested?`<small><b>Solicitada: ${(+i.expected||0).toLocaleString('es-MX')} pzs · Contada: ${qty.toLocaleString('es-MX')}</b></small>`:''}</div><span class="tag ${st==='COMPLETO'?'t-ok':st==='FALTANTE'?'t-er':st==='SOBRANTE'?'t-am':st==='NO EN P.O.'?'t-np':''}">${st}</span></div>`}).join(''):`<p style="color:var(--mu)">${ss.cont?'No hay partidas con ese filtro.':'No tienes Packing List asignados. Solicita al Team Leader que te asigne uno.'}</p>`;
   const mine=D.counts.filter(b=>b.uid===u.id&&b.status!=='CONCILIADO'&&b.status!=='FINALIZADO');$('hb').textContent=mine.length;
-  $('hl').innerHTML=mine.length?mine.slice(0,40).map(b=>`<div class="li"><div><b class="mono">${e(b.sap)}</b> <span class="tag ${b.status==='CONCILIADO'?'t-ok':'t-am'}">${e(b.status)}</span><small>${e(b.desc)} · ${e(b.container)} · ${new Date(b.t).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}</small></div><div class="row" style="flex:0 0 auto"><b class="mono" style="font-size:18px">${b.qty}</b>${b.status==='PENDIENTE'?`<button class="er" data-x="${e(b.id)}">✕</button>`:''}</div></div>`).join(''):'<p style="color:var(--mu)">Aún no registras conteos.</p>';
+  $('hl').innerHTML=mine.length?mine.slice(0,40).map(b=>`<div class="li"><div><b class="mono">${e(b.sap)}</b> <span class="tag ${b.status==='CONCILIADO'?'t-ok':'t-am'}">${e(b.status)}</span><small>${e(b.desc)} · ${e(b.container)} · ${new Date(b.t).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}</small></div><div class="row" style="flex:0 0 auto"><b class="mono" style="font-size:18px">${b.qty}</b>${b.status!=='CONCILIADO'&&b.status!=='FINALIZADO'?`<button class="er" data-x="${e(b.id)}" title="Eliminar conteo incorrecto" aria-label="Eliminar conteo">✕</button>`:''}</div></div>`).join(''):'<p style="color:var(--mu)">Aún no registras conteos.</p>';
   updateSapCard();
 }
-$('vc').onchange=()=>{ss.cont=$('vc').value;ss.countStartedAt=Date.now();ss.lastCountAt=0;ss.lastCountScope='';sv();drawV()};$('vt').onchange=()=>{ss.team=$('vt').value;sv()};$('cs').oninput=drawV;$('verifierPackingFilter').onchange=drawV;$('hl').onclick=async ev=>{const id=ev.target.dataset.x;if(!id||!await ask('¿Eliminar este conteo? Úsalo para corregir un error.'))return;try{await del('counts',id);toast('Conteo eliminado','wa')}catch(err){toast('No se pudo eliminar el conteo: '+err.message,'er')}};
+$('vc').onchange=()=>{ss.cont=$('vc').value;ss.countStartedAt=Date.now();ss.lastCountAt=0;ss.lastCountScope='';sv();drawV()};$('vt').onchange=()=>{ss.team=$('vt').value;sv()};$('cs').oninput=drawV;$('verifierPackingFilter').onchange=drawV;$('hl').onclick=async ev=>{const btn=ev.target.closest('[data-x]'),id=btn?.dataset.x;if(!id||!await ask('¿Eliminar este conteo incorrecto? Esta acción no se puede deshacer.'))return;const u=cur();if(!u||u.role!=='Verificador')return toast('Solo el verificador puede eliminar sus propios conteos.','er');try{await deleteOwnCount(id,u.id);toast('Conteo eliminado correctamente','wa')}catch(err){toast('No se pudo eliminar el conteo: '+(err?.code?err.code+' · ':'')+(err?.message||err),'er')}};
 $('cl').onclick=ev=>{const r=ev.target.closest('[data-p]');if(r&&appSettings().selectPacking){$('sap').value=r.dataset.p;onSap();setTab('scan');$('qty').focus()}};
 function updateSapCard(){
   const s = $('sap').value.trim().toUpperCase();
